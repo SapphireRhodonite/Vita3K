@@ -37,11 +37,13 @@ import java.util.ArrayList;
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
 import org.vita3k.emulator.overlay.InputOverlay;
+import org.vita3k.emulator.reartouch.ExternalRearTouchManager;
 
 public class Emulator extends SDLActivity
 {
     private String currentGameId = "";
     private EmuSurface mSurface;
+    private ExternalRearTouchManager externalRearTouchManager;
 
     public InputOverlay getmOverlay() {
         return mSurface.getmOverlay();
@@ -72,6 +74,9 @@ public class Emulator extends SDLActivity
         mSurface.post(() -> {
             if (mSurface.getParent() instanceof ViewGroup) {
                 ((ViewGroup) mSurface.getParent()).addView(getmOverlay());
+            }
+            if (externalRearTouchManager != null) {
+                externalRearTouchManager.refresh("sdl_surface_ready");
             }
         });
     return mSurface;
@@ -106,13 +111,33 @@ public class Emulator extends SDLActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        externalRearTouchManager = new ExternalRearTouchManager(this);
         hideSystemBars();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (externalRearTouchManager != null) {
+            externalRearTouchManager.onHostResume();
+        }
         hideSystemBars();
+    }
+
+    @Override
+    protected void onPause() {
+        if (externalRearTouchManager != null) {
+            externalRearTouchManager.onHostPause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (externalRearTouchManager != null) {
+            externalRearTouchManager.onHostDestroy();
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -266,6 +291,24 @@ public class Emulator extends SDLActivity
     }
 
     @Keep
+    public void setExternalRearTouchEnabled(boolean enabled) {
+        runOnUiThread(() -> {
+            if (externalRearTouchManager != null) {
+                externalRearTouchManager.setFeatureEnabled(enabled);
+            }
+        });
+    }
+
+    @Keep
+    public void setInGameState(boolean running) {
+        runOnUiThread(() -> {
+            if (externalRearTouchManager != null) {
+                externalRearTouchManager.setGameRunning(running);
+            }
+        });
+    }
+
+    @Keep
     public boolean createShortcut(String game_id, String game_name){
         if(!ShortcutManagerCompat.isRequestPinShortcutSupported(getContext()))
             return false;
@@ -333,7 +376,12 @@ public class Emulator extends SDLActivity
         return getWindowManager().getDefaultDisplay().getRotation();
     }
 
+    @Keep
     public native void filedialogReturn(String result_path);
+    @Keep
+    public native void setExternalRearTouchActive(boolean enabled);
+    @Keep
+    public native void setExternalRearTouchPoints(int[] pointerIds, float[] xNorm, float[] yNorm, int count);
 
     private void hideSystemBars() {
         getWindow().getDecorView().setSystemUiVisibility(

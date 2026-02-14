@@ -124,6 +124,8 @@ void save_notice_list(EmuEnvState &emuenv);
 void set_controller_overlay_state(int overlay_mask, bool edit = false, bool reset = false);
 void set_controller_overlay_scale(float scale);
 void set_controller_overlay_opacity(int opacity);
+void set_external_rear_touch_enabled(bool enabled);
+void set_external_rear_touch_game_state(bool running);
 int get_overlay_display_mask(const Config &cfg);
 
 void draw_begin(GuiState &gui, EmuEnvState &emuenv);

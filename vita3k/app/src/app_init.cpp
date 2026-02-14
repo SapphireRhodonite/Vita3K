@@ -451,6 +451,8 @@ void destroy(EmuEnvState &emuenv, ImGui_State *imgui) {
     discordrpc::shutdown();
 #endif
 
+    gui::set_external_rear_touch_game_state(false);
+
     if (emuenv.cfg.gdbstub)
         server_close(emuenv);
 

@@ -858,6 +858,7 @@ void init(GuiState &gui, EmuEnvState &emuenv) {
     // must be called once for the java side to get the scale
     set_controller_overlay_scale(emuenv.cfg.overlay_scale);
     set_controller_overlay_opacity(emuenv.cfg.overlay_opacity);
+    set_external_rear_touch_enabled(emuenv.cfg.enable_external_rear_touch);
 #endif
 }
 

@@ -25,17 +25,87 @@
 
 #include <SDL3/SDL_events.h>
 
+#include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <mutex>
 
 // are the touch events about the front or back touchscreen
 static SceTouchPortType touchscreen_port = SCE_TOUCH_PORT_FRONT;
+static std::atomic_bool external_rear_touch_enabled = false;
+static std::mutex external_rear_touch_mutex;
+static SceTouchData external_rear_touch_data = {};
 
 #ifdef ANDROID
 #include <jni.h>
 
+static SceTouchData make_external_rear_touch_data(JNIEnv *env, jintArray pointer_ids, jfloatArray x_norm, jfloatArray y_norm, jint count) {
+    SceTouchData touch_data;
+    memset(&touch_data, 0, sizeof(touch_data));
+
+    if ((count <= 0) || (pointer_ids == nullptr) || (x_norm == nullptr) || (y_norm == nullptr))
+        return touch_data;
+
+    const jsize ids_len = env->GetArrayLength(pointer_ids);
+    const jsize x_len = env->GetArrayLength(x_norm);
+    const jsize y_len = env->GetArrayLength(y_norm);
+    const int report_num = std::min<int>({ count, SCE_TOUCH_MAX_REPORT, ids_len, x_len, y_len });
+    if (report_num <= 0)
+        return touch_data;
+
+    jint ids[SCE_TOUCH_MAX_REPORT] = {};
+    jfloat xs[SCE_TOUCH_MAX_REPORT] = {};
+    jfloat ys[SCE_TOUCH_MAX_REPORT] = {};
+    env->GetIntArrayRegion(pointer_ids, 0, report_num, ids);
+    env->GetFloatArrayRegion(x_norm, 0, report_num, xs);
+    env->GetFloatArrayRegion(y_norm, 0, report_num, ys);
+
+    touch_data.reportNum = report_num;
+    for (int i = 0; i < report_num; i++) {
+        const float x = std::clamp(xs[i], 0.0f, 1.0f);
+        const float y = std::clamp(ys[i], 0.0f, 1.0f);
+        touch_data.report[i].id = static_cast<uint8_t>(ids[i] & 0x7F);
+        touch_data.report[i].x = static_cast<SceInt16>(x * 1920.f);
+        touch_data.report[i].y = static_cast<SceInt16>(108.f + (y * 781.f));
+    }
+
+    return touch_data;
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_vita3k_emulator_overlay_InputOverlay_setTouchState(JNIEnv *env, jobject thiz, jboolean is_back) {
+    (void)env;
+    (void)thiz;
+
+    if (external_rear_touch_enabled.load(std::memory_order_relaxed)) {
+        touchscreen_port = SCE_TOUCH_PORT_FRONT;
+        return;
+    }
+
     touchscreen_port = static_cast<SceTouchPortType>(is_back);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_vita3k_emulator_Emulator_setExternalRearTouchActive(JNIEnv *env, jobject thiz, jboolean enabled) {
+    (void)env;
+    (void)thiz;
+
+    external_rear_touch_enabled.store(enabled, std::memory_order_relaxed);
+    if (enabled) {
+        touchscreen_port = SCE_TOUCH_PORT_FRONT;
+    }
+
+    const std::lock_guard<std::mutex> lock(external_rear_touch_mutex);
+    memset(&external_rear_touch_data, 0, sizeof(external_rear_touch_data));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_vita3k_emulator_Emulator_setExternalRearTouchPoints(JNIEnv *env, jobject thiz, jintArray pointer_ids, jfloatArray x_norm, jfloatArray y_norm, jint count) {
+    if (!external_rear_touch_enabled.load(std::memory_order_relaxed))
+        return;
+
+    const std::lock_guard<std::mutex> lock(external_rear_touch_mutex);
+    external_rear_touch_data = make_external_rear_touch_data(env, pointer_ids, x_norm, y_norm, count);
 }
 #endif
 
@@ -212,6 +282,20 @@ void touch_vsync_update(const EmuEnvState &emuenv) {
         }
     }
 
+#ifdef __ANDROID__
+    if (external_rear_touch_enabled.load(std::memory_order_relaxed)) {
+        SceTouchData *buffers = touch_buffers[(touch_buffer_idx + 1) % MAX_TOUCH_BUFFER_SAVED];
+        std::lock_guard<std::mutex> lock(external_rear_touch_mutex);
+        buffers[SCE_TOUCH_PORT_BACK] = external_rear_touch_data;
+        buffers[SCE_TOUCH_PORT_BACK].timeStamp = timestamp;
+        if (forceTouchEnabled[SCE_TOUCH_PORT_BACK]) {
+            for (uint32_t i = 0; i < buffers[SCE_TOUCH_PORT_BACK].reportNum; i++) {
+                buffers[SCE_TOUCH_PORT_BACK].report[i].force = 128;
+            }
+        }
+    }
+#endif
+
     touch_buffer_idx++;
     touch_buffer_idx %= MAX_TOUCH_BUFFER_SAVED;
 }
@@ -329,6 +413,11 @@ std::vector<SceFVector2> get_touchpad_fingers_pos(SceTouchPortType &port) {
 }
 
 int toggle_touchscreen() {
+    if (external_rear_touch_enabled.load(std::memory_order_relaxed)) {
+        touchscreen_port = SCE_TOUCH_PORT_FRONT;
+        return 0;
+    }
+
     if (touchscreen_port == SCE_TOUCH_PORT_FRONT) {
         touchscreen_port = SCE_TOUCH_PORT_BACK;
     } else {

@@ -478,6 +478,7 @@ struct LangState {
         { "overlay_opacity", "Overlay Opacity" },
         { "reset_gamepad", "Reset Gamepad" },
         { "overlay_show_touch_switch", "Show front/back touchscreen switch button." },
+        { "enable_external_rear_touch", "Use external display as Rear Touch" },
         { "l2_r2_triggers", "L2/R2 triggers will be displayed only if PSTV mode is enabled." }
     };
     std::map<std::string, std::string> performance_overlay = {

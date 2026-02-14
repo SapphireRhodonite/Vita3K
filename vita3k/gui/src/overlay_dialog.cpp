@@ -115,6 +115,48 @@ void set_controller_overlay_opacity(int opacity) {
     env->DeleteLocalRef(clazz);
 }
 
+void set_external_rear_touch_enabled(bool enabled) {
+    // retrieve the JNI environment.
+    JNIEnv *env = reinterpret_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+
+    // retrieve the Java instance of the SDLActivity
+    jobject activity = reinterpret_cast<jobject>(SDL_GetAndroidActivity());
+
+    // find the Java class of the activity. It should be SDLActivity or a subclass of it.
+    jclass clazz(env->GetObjectClass(activity));
+
+    // find the identifier of the method to call
+    jmethodID method_id = env->GetMethodID(clazz, "setExternalRearTouchEnabled", "(Z)V");
+
+    // effectively call the Java method
+    env->CallVoidMethod(activity, method_id, enabled);
+
+    // clean up the local references.
+    env->DeleteLocalRef(activity);
+    env->DeleteLocalRef(clazz);
+}
+
+void set_external_rear_touch_game_state(bool running) {
+    // retrieve the JNI environment.
+    JNIEnv *env = reinterpret_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+
+    // retrieve the Java instance of the SDLActivity
+    jobject activity = reinterpret_cast<jobject>(SDL_GetAndroidActivity());
+
+    // find the Java class of the activity. It should be SDLActivity or a subclass of it.
+    jclass clazz(env->GetObjectClass(activity));
+
+    // find the identifier of the method to call
+    jmethodID method_id = env->GetMethodID(clazz, "setInGameState", "(Z)V");
+
+    // effectively call the Java method
+    env->CallVoidMethod(activity, method_id, running);
+
+    // clean up the local references.
+    env->DeleteLocalRef(activity);
+    env->DeleteLocalRef(clazz);
+}
+
 void draw_overlay_dialog(GuiState &gui, EmuEnvState &emuenv) {
     const ImVec2 display_size(emuenv.logical_viewport_size.x, emuenv.logical_viewport_size.y);
     const ImVec2 RES_SCALE(emuenv.gui_scale.x, emuenv.gui_scale.y);
@@ -168,6 +210,10 @@ void draw_overlay_dialog(GuiState &gui, EmuEnvState &emuenv) {
         if (overlay_editing)
             set_controller_overlay_state(get_overlay_display_mask(emuenv.cfg), true);
     }
+    if (ImGui::Checkbox(lang["enable_external_rear_touch"].c_str(), &emuenv.cfg.enable_external_rear_touch)) {
+        config::serialize_config(emuenv.cfg, emuenv.cfg.config_path);
+        set_external_rear_touch_enabled(emuenv.cfg.enable_external_rear_touch);
+    }
     ImGui::Text("%s", lang["l2_r2_triggers"].c_str());
     ImGui::Spacing();
     ImGui::Separator();
@@ -186,6 +232,8 @@ void draw_overlay_dialog(GuiState &gui, EmuEnvState &emuenv) {
 void set_controller_overlay_state(int overlay_mask, bool edit, bool reset) {}
 void set_controller_overlay_scale(float scale) {}
 void set_controller_overlay_opacity(int opacity) {}
+void set_external_rear_touch_enabled(bool enabled) {}
+void set_external_rear_touch_game_state(bool running) {}
 
 #endif
 

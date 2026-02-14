@@ -115,6 +115,7 @@ enum ScreenshotFormat {
     code(int, "performance-overlay-position", static_cast<int>(TOP_LEFT), performance_overlay_position) \
     code(bool, "enable-gamepad-overlay", true, enable_gamepad_overlay)                                  \
     code(bool, "overlay-show-touch-switch", false, overlay_show_touch_switch)                           \
+    code(bool, "enable-external-rear-touch", false, enable_external_rear_touch)                         \
     code(float, "overlay-scale", 1.0f, overlay_scale)                                                   \
     code(int, "overlay-opacity", 100, overlay_opacity)                                                  \
     code(int, "screenshot-format", static_cast<int>(JPEG), screenshot_format)                           \

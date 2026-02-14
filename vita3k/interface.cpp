@@ -421,6 +421,7 @@ static ExitCode load_app_impl(SceUID &main_module_id, EmuEnvState &emuenv) {
         gui::set_controller_overlay_state(gui::get_overlay_display_mask(emuenv.cfg));
         refresh_controllers(emuenv.ctrl, emuenv);
     }
+    gui::set_external_rear_touch_game_state(true);
 
     if (emuenv.ctrl.controllers_num) {
         LOG_INFO("{} Controllers Connected", emuenv.ctrl.controllers_num);
